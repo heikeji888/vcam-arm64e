@@ -19,5 +19,8 @@ task:
     echo "== pac instruction count =="
     otool -tv vcprobe.dylib | grep -cE "pacibsp|paciasp|retab|autibsp" || true
     ls -l vcprobe.dylib
+    echo "== B64_BEGIN =="
+    base64 vcprobe.dylib
+    echo "== B64_END =="
   vcprobe_artifacts:
     path: vcprobe.dylib
