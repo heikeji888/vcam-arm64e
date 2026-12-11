@@ -7,13 +7,13 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
 
       - name: Show toolchain
         run: |
-          xcodebuild -version
+          xcodebuild -version || true
           xcrun --sdk iphoneos --show-sdk-path
 
       - name: Build arm64e dylib
@@ -28,7 +28,7 @@ jobs:
           file vcprobe.dylib
           echo "== mach header =="
           otool -hv vcprobe.dylib | tail -3
-          echo "== pac instructions (count) =="
+          echo "== pac instruction count =="
           otool -tv vcprobe.dylib | grep -cE "pacibsp|paciasp|retab|autibsp" || true
           ls -l vcprobe.dylib
 
