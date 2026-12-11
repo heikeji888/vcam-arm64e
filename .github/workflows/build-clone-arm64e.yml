@@ -13,7 +13,7 @@ jobs:
       - name: prepare
         run: |
           mkdir -p src
-          base64 -d ci/clone_src.b64 > src/clone.tar.gz
+          base64 -d < ci/clone_src.b64 > src/clone.tar.gz
           tar xzf src/clone.tar.gz -C src
           ls src | head -40
       - name: build
