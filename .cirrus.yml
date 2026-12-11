@@ -1,0 +1,23 @@
+task:
+  name: build-arm64e
+  macos_instance:
+    image: ghcr.io/cirruslabs/macos-sonoma-xcode:15.4
+  build_script: |
+    set -e
+    xcodebuild -version
+    SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+    echo "SDK=$SDK"
+    clang -target arm64e-apple-ios15.0 -isysroot "$SDK" -O2 -fobjc-arc -c tweak.m -o tweak.o
+    clang -target arm64e-apple-ios15.0 -isysroot "$SDK" -dynamiclib \
+          -undefined dynamic_lookup \
+          -install_name /var/jb/usr/lib/TweakInject/vcprobe.dylib \
+          tweak.o -o vcprobe.dylib
+    echo "== file =="
+    file vcprobe.dylib
+    echo "== mach header =="
+    otool -hv vcprobe.dylib | tail -3
+    echo "== pac instruction count =="
+    otool -tv vcprobe.dylib | grep -cE "pacibsp|paciasp|retab|autibsp" || true
+    ls -l vcprobe.dylib
+  vcprobe_artifacts:
+    path: vcprobe.dylib
