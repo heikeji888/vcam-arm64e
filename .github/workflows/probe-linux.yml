@@ -1,0 +1,56 @@
+name: probe-linux-clang
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ "tweak_nolibc.c", ".github/workflows/probe-linux.yml" ]
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang/lld
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-18 lld-18
+          clang-18 --version
+          ld.lld-18 --version
+
+      - name: Try arm64e codegen
+        run: |
+          set -x
+          clang-18 -target arm64e-apple-ios15.0 -O2 -c tweak_nolibc.c -o t_plain.o || true
+          clang-18 -target arm64e-apple-ios15.0 -O2 -fptrauth-calls -fptrauth-returns -fptrauth-intrinsics -c tweak_nolibc.c -o t_pac.o || true
+          ls -l t_*.o || true
+          python3 - <<'PY'
+          import glob, re
+          pat = {b'\x3f\x23\x03\xd5': 'pacibsp', b'\xbf\x23\x03\xd5': 'autibsp',
+                 b'\x7f\x23\x03\xd5': 'paciasp', b'\xbf\x23\x03\xd5b': 'x'}
+          for f in sorted(glob.glob('t_*.o')):
+              b = open(f, 'rb').read()
+              hits = sum(b.count(k) for k in [b'\x3f\x23\x03\xd5', b'\xbf\x23\x03\xd5', b'\x5f\x23\x03\xd5'])
+              print(f, len(b), 'pac_word_hits=', hits)
+          PY
+      - name: Link dylib
+        run: |
+          ld64.lld-18 -arch arm64e -platform_version ios 15.0 16.1 -dylib -undefined dynamic_lookup t_pac.o -o vcprobe.dylib || ld64.lld-18 -arch arm64e -platform_version ios 15.0 16.1 -dylib -undefined dynamic_lookup t_plain.o -o vcprobe.dylib || true
+          ls -l vcprobe.dylib || true
+          python3 - <<'PY'
+          import os
+          p='vcprobe.dylib'
+          if os.path.exists(p):
+              b=open(p,'rb').read()
+              print('dylib', len(b), 'magic', hex(int.from_bytes(b[:4],'little')))
+              print('cpusubtype', hex(int.from_bytes(b[8:12],'little')))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64e-probe
+          path: |
+            t_*.o
+            vcprobe.dylib
+          if-no-files-found: warn
