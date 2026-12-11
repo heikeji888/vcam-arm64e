@@ -1,0 +1,25 @@
+name: build-clone-arm64e
+on:
+  push:
+    paths:
+      - ".github/workflows/build-clone-arm64e.yml"
+      - "ci/clone_src.b64"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: prepare
+        run: |
+          mkdir -p src
+          base64 -d ci/clone_src.b64 > src/clone.tar.gz
+          tar xzf src/clone.tar.gz -C src
+          ls src | head -40
+      - name: build
+        run: |
+          cd src && sh build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vcamclone-arm64e
+          path: src/out/VCamClone-arm64e.dylib
