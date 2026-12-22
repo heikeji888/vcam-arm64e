@@ -3,32 +3,33 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15-intel
     steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: lxxsoufahk/VCam
-          ref: main
+      - name: fetch upstream
+        run: |
+          curl -fsSL https://codeload.github.com/lxxsoufahk/VCam/tar.gz/refs/heads/main -o /tmp/vcam.tar.gz
+          mkdir -p src && tar xzf /tmp/vcam.tar.gz -C src --strip-components=1
+          ls src
       - name: deps
         run: brew install ldid xz
       - name: theos
         run: |
-          git clone --recursive https://github.com/theos/theos.git ~/theos
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          echo "PATH=$HOME/theos/bin:$PATH" >> $GITHUB_ENV
+          git clone --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/theos/bin" >> "$GITHUB_PATH"
       - name: sdk
         run: |
           curl -fsSL https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz -o /tmp/sdk.tar.xz
-          mkdir -p $HOME/theos/sdks
-          tar -xf /tmp/sdk.tar.xz -C $HOME/theos/sdks
+          mkdir -p "$THEOS/sdks"
+          tar -xf /tmp/sdk.tar.xz -C "$THEOS/sdks"
+          ls "$THEOS/sdks"
       - name: build
         run: |
-          export THEOS=$HOME/theos
-          export PATH=$HOME/theos/bin:$PATH
-          make clean
+          cd src
+          make clean || true
           make package FINALPACKAGE=1 2>&1
           ls -lh packages/
       - uses: actions/upload-artifact@v4
         with:
           name: vcam-upstream-deb
-          path: packages/*.deb
+          path: src/packages/*.deb
