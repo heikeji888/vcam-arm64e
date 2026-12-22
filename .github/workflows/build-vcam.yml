@@ -10,11 +10,9 @@ jobs:
           curl -fsSL https://codeload.github.com/lxxsoufahk/VCam/tar.gz/refs/heads/main -o /tmp/vcam.tar.gz
           mkdir -p src && tar xzf /tmp/vcam.tar.gz -C src --strip-components=1
           ls src
-      - name: deps
-        run: brew install ldid xz
       - name: theos
         run: |
-          git clone --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+          git clone --depth 1 --recursive --shallow-submodules https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/theos/bin" >> "$GITHUB_PATH"
       - name: sdk
@@ -23,6 +21,11 @@ jobs:
           mkdir -p "$THEOS/sdks"
           tar -xf /tmp/sdk.tar.xz -C "$THEOS/sdks"
           ls "$THEOS/sdks"
+      - name: ldid
+        run: |
+          curl -fsSL https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64 -o /usr/local/bin/ldid || true
+          chmod +x /usr/local/bin/ldid || true
+          echo "ldid: $(command -v ldid)"
       - name: build
         run: |
           cd src
